@@ -1,0 +1,30 @@
+# Python virtual environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Downloaded source data and generated files
+data/raw/*
+!data/raw/.gitkeep
+*.pkl
+*.zip
+outputs/dashboard_snapshot.html
+outputs/validation_log.txt
+
+# Personal exam preparation (not a public deliverable)
+docs/viva_guide.md
+
+# OS and editor-local settings
+.DS_Store
+Thumbs.db
+.vscode/settings.json

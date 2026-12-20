@@ -1,0 +1,8 @@
+Stage,Rows
+Exact duplicate rows,34335
+Invalid or missing transaction fields,0
+Administrative / voucher / test codes,5800
+Non-positive unit prices or zero quantity,5964
+Cancelled / negative quantity lines,17915
+Missing or invalid customer IDs,226761
+Retained purchase lines,776596

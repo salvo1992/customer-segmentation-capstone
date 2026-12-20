@@ -1,0 +1,32 @@
+{
+  "raw_rows": 1067371,
+  "purchase_lines": 776596,
+  "customers": 5852,
+  "gross_sales": 17068582.737,
+  "identified_coverage": 0.8689015964585416,
+  "reference_date": "2011-12-10",
+  "k": 4,
+  "silhouette": 0.3661103981739858,
+  "n80": 1353,
+  "top80_share": 0.231203007518797,
+  "top80_revenue": 0.8000773955530073,
+  "whole_clusters": [
+    "Champions",
+    "Cooling regulars"
+  ],
+  "whole_cluster_revenue": 0.9017814443746455,
+  "all_n80": 2658,
+  "all_whole_clusters": [
+    "Champions",
+    "Cooling regulars",
+    "Recent light buyers"
+  ],
+  "all_whole_cluster_share": 0.837291715342782,
+  "price_benchmark": 1.95,
+  "price_group": "Recent light buyers",
+  "new_group": "Champions",
+  "all_gross": 19643861.637,
+  "anonymous_gross": 2575278.9,
+  "negative_returns_gbp": 716462.57,
+  "cancelled_lines": 17915
+}
