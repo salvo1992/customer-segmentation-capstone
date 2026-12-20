@@ -4,13 +4,15 @@
 
 An explainable, reproducible customer segmentation study on the UCI Online Retail II dataset. The complete analysis and the interactive Dash application are contained in a single Jupyter notebook.
 
-## Capstone deliverables
+## Final Deliverables
 
-- `customer_segmentation.ipynb`: extraction, ETL, exploratory statistics, RFM, clustering, validation, business answers and inline Dash app.
-- `outputs/`: computed aggregate tables and key facts (no customer IDs).
-- `docs/analysis_report.md`: structured analytical report.
-- Presentation: the five-slide deck is prepared separately and will be added after review and PowerPoint export.
-- The notebook generates `outputs/dashboard_snapshot.html`, a standalone Plotly chart preview, in addition to the live Dash selector (not tracked by Git).
+- [Jupyter Notebook](customer_segmentation.ipynb) contains the data preparation, RFM analysis, K-means clustering, validation and interactive Dash dashboard.
+- [Google Colab](https://colab.research.google.com/github/salvo1992/customer-segmentation-capstone/blob/main/customer_segmentation.ipynb) opens the notebook for execution in the browser.
+- [Analytical Report](docs/analysis_report.md) explains the methods, findings, limitations and campaign recommendations.
+- [PowerPoint Presentation](presentation/Customer_Segmentation_Study.pptx) summarizes the study in five slides.
+- [Aggregate Results](outputs/) provides the ETL audit, model comparison, segment profiles, customer mix and key metrics.
+
+The notebook also generates a local Plotly preview at `outputs/dashboard_snapshot.html`. The live segment selector runs in the notebook.
 
 ## Run in Google Colab (recommended for submission)
 
