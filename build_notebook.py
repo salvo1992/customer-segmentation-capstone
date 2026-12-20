@@ -289,88 +289,178 @@ COLORS = dict(zip(summary.index, PALETTE))
 BACKGROUND = "#F2F5F7"
 INK = "#162B3A"
 
-def style_fig(fig, title):
-    fig.update_layout(title=title, template="plotly_white", margin=dict(l=35, r=20, t=55, b=35),
-                      font=dict(family="Arial", color=INK), paper_bgcolor="white", plot_bgcolor="white")
+TEAL, GOLD, BLUE, ROSE = PALETTE[:4]
+config = {"responsive": True, "displayModeBar": False, "scrollZoom": False}
+
+def style_fig(fig):
+    fig.update_layout(template="plotly_white", margin=dict(l=12, r=16, t=18, b=12),
+                      font=dict(family="Arial", color=INK, size=12),
+                      showlegend=False, dragmode=False)
+    fig.update_xaxes(automargin=True, fixedrange=True)
+    fig.update_yaxes(automargin=True, fixedrange=True)
     return fig
 
 def pareto_figure():
     x = np.arange(1, len(ranked)+1)/len(ranked)
-    curve = go.Figure(go.Scatter(x=x, y=ranked["CumulativeRevenueShare"], mode="lines", name="Cumulative sales", line=dict(color="#147D80", width=3)))
-    curve.add_hline(y=.8, line_dash="dash", line_color="#E0A14A", annotation_text="80% of identified sales")
-    curve.add_vline(x=n80/len(rfm), line_dash="dot", line_color="#4361A0")
-    curve.add_scatter(x=[n80/len(rfm)], y=[ranked.iloc[n80-1]["CumulativeRevenueShare"]], mode="markers", marker=dict(size=10,color="#4361A0"), name=f"{n80/len(rfm):.1%} of customers")
-    curve.update_xaxes(title="Share of customers, highest spend first", tickformat=".0%")
-    curve.update_yaxes(title="Cumulative gross sales share", tickformat=".0%", range=[0,1.05])
-    return style_fig(curve, "Revenue concentration")
+    y = ranked["CumulativeRevenueShare"]
+    fig = go.Figure(go.Scatter(x=x, y=y, mode="lines", line=dict(color=TEAL, width=3),
+                              hovertemplate="%{x:.1%} of customers<br>%{y:.1%} of sales<extra></extra>"))
+    fig.add_hline(y=.8, line_dash="dash", line_color=GOLD)
+    fig.add_vline(x=x[n80-1], line_dash="dot", line_color=BLUE)
+    fig.add_scatter(x=[x[n80-1]], y=[y.iloc[n80-1]], mode="markers",
+                    marker=dict(size=11, color=BLUE), hovertemplate=f"{n80:,} customers<extra></extra>")
+    fig.update_xaxes(title="Customers by spend", tickformat=".0%", nticks=6)
+    fig.update_yaxes(title="Identified sales", tickformat=".0%", range=[0,1.05])
+    return style_fig(fig)
 
-def segment_figure():
-    chart = summary.reset_index().melt(id_vars="Segment", value_vars=["CustomerShare", "RevenueShare"], var_name="Measure", value_name="Share")
-    chart["Measure"] = chart["Measure"].map({"CustomerShare":"Customers", "RevenueShare":"Gross sales"})
-    fig = px.bar(chart, x="Segment", y="Share", color="Measure", barmode="group", color_discrete_sequence=["#4361A0", "#147D80"], text_auto=".1%")
-    fig.update_yaxes(tickformat=".0%", range=[0,1], title="Share of all modeled customers / sales")
-    fig.update_layout(legend_title=None)
-    return style_fig(fig, "Customer share vs. sales share")
+def share_chart(measures, limit):
+    fig = go.Figure()
+    for field, label, color in measures:
+        fig.add_bar(y=summary.index, x=summary[field], name=label, orientation="h",
+                    marker_color=color, texttemplate="%{x:.1%}", textposition="outside",
+                    textfont_size=12, cliponaxis=False,
+                    hovertemplate=label+"<br>%{y}: %{x:.2%}<extra></extra>")
+    fig.update_layout(barmode="group", bargap=.32)
+    fig.update_xaxes(range=[0,limit], tickformat=".0%", nticks=4)
+    fig.update_yaxes(autorange="reversed", tickmode="array", tickvals=summary.index,
+                     ticktext=[s.replace(" light ", "<br>light ") for s in summary.index])
+    return style_fig(fig).update_layout(margin_r=44)
+
+shares = [("CustomerShare","Customers",BLUE), ("RevenueShare","Identified sales",TEAL)]
+proxies = [("LowPriceShare","Low price",GOLD), ("NewItemShare","Recently observed",TEAL)]
 
 def profile_figure(segment):
-    frame = rfm if segment == "All segments" else rfm.loc[rfm.Segment == segment]
-    # Aggregate before plotting to avoid sharing identifiers.
-    profile = frame.groupby("Segment")[features].median().reset_index()
-    fig = px.scatter(profile, x="Recency", y="Frequency", size="Monetary", color="Segment",
-                     color_discrete_map=COLORS, hover_data={"Monetary":":.2f"}, size_max=58)
-    fig.update_xaxes(title="Median recency (days)")
-    fig.update_yaxes(title="Median distinct invoices")
-    return style_fig(fig, "RFM profile • bubble size: median gross spend")
+    profile = summary if segment == "All segments" else summary.loc[[segment]]
+    fig = go.Figure(go.Scatter(
+        x=profile.MedianRecency, y=profile.MedianFrequency, text=profile.index, mode="markers",
+        marker=dict(color=[COLORS[s] for s in profile.index], size=profile.MedianMonetary,
+                    sizemode="area", sizeref=2*summary.MedianMonetary.max()/52**2, opacity=.9),
+        hovertemplate="%{text}<br>%{x} days · %{y} invoices<br>£%{marker.size:,.2f}<extra></extra>"))
+    # Reserve room for the largest bubble even in a narrow notebook frame.
+    for axis, title, maximum in [(fig.update_xaxes,"Days since purchase",summary.MedianRecency.max()),
+                                 (fig.update_yaxes,"Distinct invoices",summary.MedianFrequency.max())]:
+        axis(title=title, range=[-.14*maximum, 1.14*maximum], tick0=0, nticks=5)
+    return style_fig(fig)
 
+best_k = int(metrics.loc[metrics.Silhouette.idxmax(), "K"])
+scores = metrics.set_index("K").Silhouette
 def model_figure():
-    fig = px.line(metrics, x="K", y="Silhouette", markers=True, color_discrete_sequence=["#147D80"])
-    fig.add_vline(x=selected_k, line_dash="dot", annotation_text=f"Selected K = {selected_k}")
-    fig.update_xaxes(dtick=1)
-    return style_fig(fig,"Silhouette by number of clusters")
+    fig = go.Figure(go.Scatter(x=metrics.K, y=metrics.Silhouette, mode="lines+markers",
+        line=dict(color="#97ACBB"), marker=dict(size=8, color=INK),
+        hovertemplate="K = %{x}<br>Silhouette %{y:.4f}<extra></extra>"))
+    for k, label, color in [(best_k,"Peak",BLUE), (selected_k,"Selected",TEAL)]:
+        fig.add_scatter(x=[k], y=[scores[k]], mode="markers", marker=dict(size=14,color=color),
+                        hovertemplate=label+" · K = %{x}<br>%{y:.4f}<extra></extra>")
+        fig.add_annotation(x=k, y=scores[k], text=f"<b>{label} K={k} · {scores[k]:.3f}</b>",
+                           showarrow=False, yshift=22, xanchor="left" if k==best_k else "center",
+                           font_color=color)
+    fig.update_xaxes(title="Number of clusters (K)", dtick=1)
+    fig.update_yaxes(title="Silhouette", range=[scores.min()-.015, scores.max()+.03])
+    return style_fig(fig)
 
-def marketing_figure():
-    frame = summary.reset_index().melt(id_vars="Segment", value_vars=["LowPriceShare","NewItemShare"], var_name="Proxy", value_name="Share")
-    frame["Proxy"] = frame["Proxy"].map({"LowPriceShare":"Low-price lines", "NewItemShare":"Recently observed items"})
-    fig = px.bar(frame,x="Segment",y="Share",color="Proxy",barmode="group",color_discrete_sequence=["#E0A14A","#147D80"],text_auto=".1%")
-    fig.update_yaxes(tickformat=".0%",range=[0,1],title="Mean customer-level line share")
-    return style_fig(fig,"Campaign hypotheses (behavioral proxies)")
+def note(text):
+    return html.P(text, style={"fontSize":14,"lineHeight":1.5,"color":"#41596A","margin":"8px 0"})
+
+def key(items):
+    return html.Div([html.Span([html.Span("● ",style={"color":color}),label])
+                     for label,color in items], style={"display":"flex","flexWrap":"wrap",
+                     "gap":"6px 16px","fontSize":13,"marginTop":10})
+
+def graph(fig, **props):
+    return dcc.Graph(figure=fig, config=config, responsive=True,
+                     style={"height":"320px","minWidth":0}, **props)
+
+panel = {"background":"white","padding":"clamp(10px, 2vw, 22px)","borderRadius":14,"minWidth":0}
+grid = {"display":"grid","gridTemplateColumns":"repeat(auto-fit,minmax(min(100%,440px),1fr))","gap":16}
+def heading(text):
+    return html.H2(text, style={"fontSize":20,"margin":0,"lineHeight":1.25})
 
 def card(label, value):
-    return html.Div([html.Div(label, style={"fontSize":"13px","color":"#546778"}),html.H2(value, style={"margin":"8px 0 0","fontSize":"27px"})],
-                    style={"background":"white","padding":"20px","borderRadius":"12px","flex":"1","minWidth":"140px"})
+    return html.Div([html.Strong(value,style={"fontSize":"clamp(21px, 3vw, 28px)"}),
+                     html.Div(label,style={"fontSize":14,"marginTop":6})],style=panel)
 
-graph_style = {"background":"white","borderRadius":"14px","overflow":"hidden","minWidth":0}
-grid = {"display":"grid","gridTemplateColumns":"repeat(auto-fit, minmax(330px,1fr))","gap":"14px"}
+def rfm_table():
+    rows = []
+    for name,row in summary.iterrows():
+        rows.append(html.Tr([
+            html.Th([html.Span("● ",style={"color":COLORS[name]}),name],scope="row",
+                    style={"textAlign":"left","padding":"12px 0"}),
+            html.Td(f"{row.MedianRecency:g}"), html.Td(f"{row.MedianFrequency:g}"),
+            html.Td(f"£{row.MedianMonetary:,.2f}")],
+            style={"borderTop":"1px solid #DCE5EB"}))
+    return html.Table([html.Thead(html.Tr([
+        html.Th("Segment",style={"width":"32%","textAlign":"left"}),
+        html.Th("Days",style={"width":"15%"}),html.Th("Invoices"),html.Th("Spend",style={"width":"29%"})])),
+        html.Tbody(rows)],style={"width":"100%","borderCollapse":"collapse","textAlign":"right",
+        "fontSize":"clamp(12px, 2vw, 14px)","fontVariantNumeric":"tabular-nums","lineHeight":1.4})
+
+titles = ["Revenue concentration","Customers and sales","Median RFM profile",
+          "Campaign hypotheses","Choosing the cluster count"]
+figures = [pareto_figure(),share_chart(shares,1),profile_figure("All segments"),
+           share_chart(proxies,.6),model_figure()]
+rationale = (f"K = {best_k} has the highest silhouette score. We chose K = {selected_k} to separate "
+             "retention, reactivation and repeat-purchase opportunities across four customer groups.")
+hypothesis = ("These behaviors suggest campaign tests. They do not establish customer preferences. "
+              f"Low price means £{price_benchmark:.2f} or less per unit. We count an item as recently observed for "
+              "the first 30 days from its first recorded sale.")
+scope = (f"Identified customers account for £{rfm.Monetary.sum()/1e6:.2f}m of £{coverage['all_gross']/1e6:.2f}m "
+         f"in eligible gross sales ({identified_coverage:.1%}). The total includes anonymous purchases. "
+         "Sales shares below use only identified sales.")
 app = Dash(__name__)
 app.title = "Retail Customer Segmentation"
 app.layout = html.Main([
-    html.Header([html.P("ONLINE RETAIL II  /  DATA ANALYSIS CAPSTONE", style={"color":"#A7DADC","letterSpacing":"2px","fontSize":"12px"}),
-                 html.H1("Customer segmentation",style={"margin":"5px 0","fontSize":"32px"}),
-                 html.P("December 2009 – December 2011 | Identified gross merchandise sales")],
-                style={"background":INK,"color":"white","borderRadius":"14px","padding":"23px 26px"}),
-    html.Div([card("Modeled customers",f"{len(rfm):,}"),card("Identified gross sales",f"£{rfm.Monetary.sum()/1e6:.2f}m"),card("Customers reaching 80% of sales",f"{n80/len(rfm):.1%}"),card("Selected clusters",str(selected_k))],
-             style={"display":"flex","flexWrap":"wrap","gap":"12px","marginTop":"14px"}),
-    html.Div([dcc.Graph(figure=pareto_figure(),style=graph_style),dcc.Graph(figure=segment_figure(),style=graph_style)],style=grid),
-    html.Section([html.H2("Explore the segments"),dcc.Dropdown(["All segments"]+summary.index.tolist(),"All segments",id="segment-picker",clearable=False),
-                  html.Div(id="segment-detail",style={"margin":"16px 0","fontWeight":"600"}),
-                  dcc.Graph(id="segment-profile",style=graph_style)],
-                 style={"background":"white","borderRadius":"14px","padding":"18px","marginTop":"14px"}),
-    html.Div([dcc.Graph(figure=marketing_figure(),style=graph_style),dcc.Graph(figure=model_figure(),style=graph_style)],style=grid),
-    html.P("Source: Chen (2012), Online Retail II, UCI (CC BY 4.0). Gross sales exclude cancellations, fees and missing customer IDs. Campaign proxies are hypotheses, not causal findings.",style={"color":"#546778","fontSize":"13px","lineHeight":"1.5"})
-],style={"maxWidth":"1250px","margin":"auto","padding":"20px","background":BACKGROUND,"fontFamily":"Arial, sans-serif","color":INK})
+    html.Header([html.Small("ONLINE RETAIL II   /   DEC 2009 – DEC 2011",style={"color":"#A7DADC","letterSpacing":1}),
+                 html.H1("Customer segmentation",style={"fontSize":"clamp(25px,4vw,36px)","margin":"10px 0 0"})],
+                style={**panel,"background":INK,"color":"white","padding":22}),
+    heading("Study overview · all customers with an ID"),
+    html.Div([card("Customers",f"{len(rfm):,}"),card("Identified sales",f"£{rfm.Monetary.sum()/1e6:.2f}m"),
+              card("Customers generating 80% of identified sales",f"{n80/len(rfm):.1%}"),
+              card("Selected clusters",str(selected_k))],
+             style={"display":"grid","gridTemplateColumns":"repeat(auto-fit,minmax(min(100%,125px),1fr))","gap":10}),
+    html.Div([html.Strong(f"{identified_coverage:.1%} sales coverage",style={"color":"#105E61"}),note(scope)],
+             style={**panel,"background":"#E1F2F1","borderLeft":f"4px solid {TEAL}"}),
+    html.Div([
+        html.Section([heading(titles[0]),note(f"Ranked by spend, the top {n80:,} customers generate 80% of identified sales."),
+                      graph(figures[0])],style=panel),
+        html.Section([heading(titles[1]),key([(label,c) for _,label,c in shares]),graph(figures[1])],style=panel)
+    ],style=grid),
+    html.Div([
+        html.Section([heading("Segment explorer"),note("The selection updates only this summary and bubble chart."),
+            html.Label("Customer segment",htmlFor="segment-picker",style={"fontSize":14}),
+            dcc.Dropdown(["All segments"]+summary.index.tolist(),"All segments",id="segment-picker",
+                         clearable=False, searchable=False, maxHeight=320),
+            html.Div(id="segment-detail",role="status",style={"marginTop":12,"fontWeight":600,"lineHeight":1.5}),
+            note("Bubble area represents median gross spend. Scales stay fixed."),
+            graph(figures[2],id="segment-profile")],style={**panel,"borderTop":f"4px solid {TEAL}"}),
+        html.Section([heading("RFM medians · all segments"),
+                      note("Days since last purchase, distinct invoices and total gross spend per customer."),
+                      rfm_table()],style=panel)
+    ],style=grid),
+    html.Div([
+        html.Section([heading(titles[3]),note("Mean share of purchase lines per customer, by segment."),
+                      key([(label,c) for _,label,c in proxies]),graph(figures[3]),note(hypothesis)],style=panel),
+        html.Section([heading(titles[4]),note("Higher silhouette scores indicate better cluster separation."),
+                      graph(figures[4]),note(rationale)],style=panel)
+    ],style=grid),
+    note("Source: Chen (2012), Online Retail II, UCI (CC BY 4.0). Gross sales exclude cancellations and fees.")
+],style={"maxWidth":1200,"margin":"auto","padding":"clamp(6px,1.5vw,20px)","background":BACKGROUND,
+         "display":"grid","gridTemplateColumns":"minmax(0,1fr)","gap":16,"fontFamily":"Arial, sans-serif","color":INK})
 
 @app.callback(Output("segment-profile", "figure"), Output("segment-detail", "children"), Input("segment-picker", "value"))
 def update_segment(segment):
     if segment == "All segments":
         return profile_figure(segment), f"{len(rfm):,} customers · £{rfm.Monetary.sum():,.0f} gross sales"
     row = summary.loc[segment]
-    details = f"{row.Customers:,.0f} customers ({row.CustomerShare:.1%}) · £{row.GrossSales:,.0f} gross sales · {row.MedianRecency:.0f} median days since purchase"
+    details = f"{row.Customers:,.0f} customers ({row.CustomerShare:.1%}) · £{row.GrossSales:,.0f} gross sales · {row.MedianRecency:g} median days since purchase"
     return profile_figure(segment), details
 
 # Reproducible, interactive HTML snapshot with the five analytical figures.
-figures = [pareto_figure(), segment_figure(), profile_figure("All segments"), marketing_figure(), model_figure()]
-parts = [fig.to_html(full_html=False, include_plotlyjs=(i==0)) for i,fig in enumerate(figures)]
-(OUTPUT/"dashboard_snapshot.html").write_text("<html><head><meta charset='utf-8'><title>Retail customer segmentation</title></head><body style='font-family:Arial;max-width:1100px;margin:auto'><h1>Customer segmentation</h1><p>Identified gross merchandise sales, December 2009–December 2011</p>"+"".join(parts)+"</body></html>",encoding="utf-8")
+captions = [scope, "Blue: customers. Teal: identified sales.", "Bubble area represents median gross spend.",
+            "Gold: low price. Teal: recently observed. " + hypothesis, rationale]
+parts = [f"<h2>{title}</h2><p>{caption}</p>" + fig.to_html(
+    full_html=False, include_plotlyjs=(i==0), config=config, default_height="350px")
+    for i,(title,caption,fig) in enumerate(zip(titles,captions,figures))]
+(OUTPUT/"dashboard_snapshot.html").write_text("<html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='viewport' content='width=device-width, initial-scale=1'><title>Retail customer segmentation</title></head><body style='font-family:Arial;max-width:1100px;margin:auto'><h1>Customer segmentation</h1><p>Identified gross merchandise sales, December 2009–December 2011</p>"+"".join(parts)+"</body></html>",encoding="utf-8")
 # Verify Dash routes and callback logic before launching.
 assert app.server.test_client().get("/").status_code == 200
 assert app.server.test_client().get("/_dash-layout").status_code == 200
