@@ -12,7 +12,7 @@ The top 1,353 customers (23.1%) generate just over 80% of these identified gross
 
 ## Data preparation and method
 
-Both original UCI worksheets (525,461 and 541,910 rows) are included. Exact duplicates are removed, dates and numerical types standardized, and non-merchandise codes separated. Cancelled invoices and negative quantities are excluded from positive purchase events; negative-quantity merchandise returns total £716,462.57 and are audited separately. Missing or invalid IDs are removed from customer segmentation, not imputed.
+Both original UCI worksheets (525,461 and 541,910 rows) are included. Exact duplicates are removed, dates and numerical types standardized, and non-merchandise codes separated. Cancelled invoices and negative quantities are excluded from positive purchase events. We calculate the value of negative-quantity merchandise returns from rows captured before excluding missing or invalid customer IDs. These returns total £716,462.57. Missing or invalid IDs are removed from customer segmentation, not imputed.
 
 | Sequential ETL stage | Rows |
 |---|---:|

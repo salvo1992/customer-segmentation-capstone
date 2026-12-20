@@ -39,7 +39,7 @@ Open the notebook, select the `.venv` Python kernel, skip the installation cell 
 python validate_pipeline.py
 ```
 
-To execute and save notebook outputs with a local Jupyter kernel, run `python run_notebook.py`. The analytical cells were verified through the independent terminal runner. Jupyter kernel startup was blocked in the development environment, so Colab live rendering still needs to be checked before submission.
+To execute and save notebook outputs with a local Jupyter kernel, run `python run_notebook.py`. The notebook ran successfully with a local Jupyter kernel and in Google Colab. The interactive dashboard was also tested in Colab with the Champions and At Risk filters.
 
 ## Key findings
 
@@ -56,7 +56,7 @@ The chosen four customer groups are Champions, Cooling regulars, Recent light bu
 ## Method and scope
 
 - Both worksheets, all countries, December 2009–December 2011; no additional customer data.
-- Gross positive merchandise purchase lines with valid customer IDs define the primary RFM scope. Anonymous purchase revenue and signed negative-quantity merchandise returns are audited separately.
+- Gross positive merchandise purchase lines with valid customer IDs define the primary RFM scope. We audit anonymous sales separately. We calculate the value of negative-quantity merchandise returns from rows captured before excluding missing or invalid customer IDs.
 - RFM = recency in days, distinct invoices, gross GBP monetary value.
 - log1p then standardization, K-means, fixed seed, silhouette comparison.
 - Customer shares, whole-cluster concentration, and proxy-based marketing experiments.
