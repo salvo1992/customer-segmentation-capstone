@@ -1,2 +1,2 @@
-# data-analysis-project
+# customer-segmentation-capstone
 
